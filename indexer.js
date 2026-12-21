@@ -47,6 +47,7 @@ const CONFIG = {
   // Rules v2 operational settings
   catchupMs: 15 * 60 * 1000,      // after downtime, epochs that closed while offline stay open this long
   heartbeatMs: 30000,             // how often we record "I'm alive" (drives the catch-up window)
+  maxBackfillSecs: 30 * 86400,    // after an outage, ask relays for events back to the last one we stored (at most this far)
   maxTransfersPerSenderPerEpoch: 20,
   verifySignatures: true,
   now: () => Date.now()           // injectable for tests
@@ -596,7 +597,7 @@ function computeCatchup() {
   if (!lastAlive) lastAlive = NOSTRCOIN.GENESIS_TIME;
   catchup = { fromMs: lastAlive, untilMs: now() + CONFIG.catchupMs };
   // Resume relay subscriptions from just before we went offline (capped at 7 days)
-  const floor = Math.floor(now() / 1000) - 7 * 86400;
+  const floor = Math.floor(now() / 1000) - CONFIG.maxBackfillSecs;
   initialSince = Math.max(floor, Math.min(Math.floor(now() / 1000) - CONFIG.subscribeBackSecs, Math.floor(lastAlive / 1000) - 300));
   return lastAlive;
 }
@@ -609,6 +610,7 @@ async function start() {
   loadEventsFromDB();
 
   const lastAlive = computeCatchup();
+  console.log(`Backfilling from relays since ${new Date(initialSince * 1000).toISOString()} (last activity seen: ${new Date(lastAlive).toISOString()})`);
   if (validator.v2Active()) {
     const ACT = NOSTRCOIN.V2_ACTIVATION_EPOCH;
     console.log(`Rules v2: activation epoch ${ACT} (starts ${new Date(validator.epochStartMs(ACT)).toISOString()}); current epoch ${validator.getEpoch(now())}`);
@@ -663,6 +665,7 @@ module.exports = {
   CONFIG, validator, server, rejected,
   initDatabase, loadEventsFromDB, handleEvent, getStates, getLedger, getCheckpoint, ensureCheckpoint,
   computeCatchup, metaGet, metaSet, start,
+  _initialSince: () => initialSince,
   _events: () => events,
   _reset: () => { events = []; idSet = new Set(); blockByEpoch = new Map(); xferCount = new Map(); frozenCheckpoint = null; stateCache = { key: null }; ledgerCache = { key: null }; bump(); for (const k of Object.keys(rejected)) delete rejected[k]; }
 };

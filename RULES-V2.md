@@ -1,5 +1,5 @@
 # Nostrcoin Rules v2
-
+Upgrades and updates in v2.
 Status: implemented, **off by default**. Nothing changes until `V2_ACTIVATION_EPOCH` is set.
 
 Files: `nostrcoin-validator.js` v0.1.0, `indexer.js` v0.2.0, `miner.js` v0.1.0, `check-history.js`,
